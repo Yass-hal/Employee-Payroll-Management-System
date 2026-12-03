@@ -1,11 +1,8 @@
 package DAO;
 
-import exceptions.ValidationException;
-import java.io.FileInputStream;
-import java.io.IOException;
-import java.io.InputStream;
 import java.sql.PreparedStatement;
 import java.sql.SQLException;
+import logic.EmployeeValidator;
 import model.Employee;
 
 public class EmployeeDao {
@@ -45,13 +42,12 @@ public class EmployeeDao {
         return employee;
     }
 
-    public void add(Employee employee, String imagePath) throws SQLException, IOException {
+    public void add(Employee employee) throws SQLException {
         String sql = "insert into employee"
                 + "(emp_id, f_name, l_name, gender, dob, email, contact,"
                 + "p_add, per_add, house, pcode, dept, designation, date_hire,"
                 + "salary, job_t, status,image) values (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)";
-        try (InputStream image = new FileInputStream(imagePath);
-                PreparedStatement statement = db.con.prepareStatement(sql)) {
+        try (PreparedStatement statement = db.con.prepareStatement(sql)) {
             statement.setString(1, employee.getId());
             statement.setString(2, employee.getFirstName());
             statement.setString(3, employee.getLastName());
@@ -69,27 +65,29 @@ public class EmployeeDao {
             statement.setString(15, employee.getSalary());
             statement.setString(16, employee.getJobTitle());
             statement.setString(17, employee.getStatus());
-            statement.setBlob(18, image);
+            statement.setBytes(18, employee.getImage());
             statement.executeUpdate();
         }
     }
 
-    public void delete(String id) throws SQLException {
-        String sql = "delete from employee where emp_id = ?";
-        db.ps = db.con.prepareStatement(sql);
-        db.ps.setString(1, id);
-        db.ps.execute();
+    public boolean delete(String id) throws SQLException {
+        EmployeeValidator.validateId(id);
+        String sql = "DELETE FROM employee WHERE emp_id = ? "
+                + "AND NOT EXISTS (SELECT 1 FROM allowance WHERE allowance.emp_id = employee.emp_id) "
+                + "AND NOT EXISTS (SELECT 1 FROM deduction WHERE deduction.emp_id = employee.emp_id)";
+        try (PreparedStatement statement = db.con.prepareStatement(sql)) {
+            statement.setString(1, id);
+            return statement.executeUpdate() > 0;
+        }
     }
 
     public boolean update(Employee employee) throws SQLException {
-        String id = employee.getId();
-        if (id == null || !id.trim().matches("[0-9]+")) {
-            throw new ValidationException("Enter a valid employee ID.");
-        }
+        String id = employee.getId() == null ? null : employee.getId().trim();
+        EmployeeValidator.validateId(id);
 
         String sql = "UPDATE employee SET f_name = ?, l_name = ?, dob = ?, email = ?, contact = ?, "
                 + "p_add = ?, per_add = ?, house = ?, pcode = ?, dept = ?, designation = ?, "
-                + "date_hire = ?, job_t = ?, status = ? WHERE emp_id = ?";
+                + "date_hire = ?, job_t = ?, status = ?, image = COALESCE(?, image) WHERE emp_id = ?";
         try (PreparedStatement statement = db.con.prepareStatement(sql)) {
             statement.setString(1, employee.getFirstName());
             statement.setString(2, employee.getLastName());
@@ -105,7 +103,8 @@ public class EmployeeDao {
             statement.setString(12, employee.getDateHired());
             statement.setString(13, employee.getJobTitle());
             statement.setString(14, employee.getStatus());
-            statement.setString(15, id.trim());
+            statement.setBytes(15, employee.getImage());
+            statement.setString(16, id);
             return statement.executeUpdate() > 0;
         }
     }

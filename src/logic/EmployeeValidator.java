@@ -25,7 +25,7 @@ public final class EmployeeValidator {
     }
 
     public static void validateProfile(Employee employee) {
-        checkWholeNumber(employee.getId(), "Employee ID");
+        validateId(employee.getId());
         checkRequiredText(employee.getFirstName(), "First name", 15);
         checkRequiredText(employee.getLastName(), "Last name", 15);
         checkRequiredText(employee.getEmail(), "Email", 20);
@@ -45,6 +45,10 @@ public final class EmployeeValidator {
         checkLength(employee.getDesignation(), "Designation", 15);
         checkLength(employee.getJobTitle(), "Job title", 15);
         checkLength(employee.getStatus(), "Status", 15);
+    }
+
+    public static void validateId(String id) {
+        checkWholeNumber(id, "Employee ID");
     }
 
     private static void checkRequiredText(String value, String field, int maximumLength) {

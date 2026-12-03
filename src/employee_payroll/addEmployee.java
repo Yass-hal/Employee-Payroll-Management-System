@@ -8,6 +8,7 @@ package employee_payroll;
 import DAO.DatabaseSession;
 import DAO.EmployeeDao;
 import exceptions.ValidationException;
+import logic.EmployeePhoto;
 import logic.EmployeeValidator;
 import model.Employee;
 import logic.SessionManager;
@@ -16,7 +17,6 @@ import model.UserSession;
 import java.awt.Dimension;
 import java.awt.Image;
 import java.awt.Toolkit;
-import java.io.File;
 import java.io.IOException;
 import java.sql.SQLException;
 import javax.swing.ImageIcon;
@@ -34,7 +34,8 @@ public class addEmployee extends javax.swing.JFrame {
 
 
     private String gender;
-    String imagePath = null;
+    private String loadedEmployeeId;
+    byte[] selectedPhoto;
     /**
      * Creates new form addEmployee
      */
@@ -452,27 +453,20 @@ public class addEmployee extends javax.swing.JFrame {
     }//GEN-LAST:event_btnClearActionPerformed
 
     private void btnbrowseActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnbrowseActionPerformed
-        JFileChooser fc = new JFileChooser();
-        fc.setCurrentDirectory(new File(System.getProperty("user.home")));
-        
-        //File Extension
-        FileNameExtensionFilter fFilter = new FileNameExtensionFilter("*.Images","jpg","png","gif");
-        fc.addChoosableFileFilter(fFilter);
-        
-        int fileState = fc.showSaveDialog(null);
-        
-        //if user select a file
-        if (fileState == JFileChooser.APPROVE_OPTION) {
-            File selectedFile = fc.getSelectedFile();
-            String path = selectedFile.getAbsolutePath();
-            imagePath = path;
-            
-            //display the image in jLabel
-            limg.setIcon(resizePic(path));
+        JFileChooser chooser = new JFileChooser();
+        chooser.setFileFilter(new FileNameExtensionFilter("Employee photos", "jpg", "jpeg", "png", "gif"));
+        chooser.setAcceptAllFileFilterUsed(false);
+        if (chooser.showOpenDialog(this) != JFileChooser.APPROVE_OPTION) {
+            return;
         }
-        // if the user cancel
-        else if (fileState == JFileChooser.CANCEL_OPTION) {
-            JOptionPane.showMessageDialog(null, "No image selected");
+
+        try {
+            selectedPhoto = EmployeePhoto.read(chooser.getSelectedFile().toPath());
+            showPhoto(selectedPhoto);
+        } catch (ValidationException e) {
+            JOptionPane.showMessageDialog(this, e.getMessage(), "Employee photo", JOptionPane.ERROR_MESSAGE);
+        } catch (IOException e) {
+            JOptionPane.showMessageDialog(this, "Could not read the selected photo.", "Employee photo", JOptionPane.ERROR_MESSAGE);
         }
     }//GEN-LAST:event_btnbrowseActionPerformed
 
@@ -482,16 +476,14 @@ public class addEmployee extends javax.swing.JFrame {
             employee.setGender(gender);
             employee.setSalary(txtbsal.getText().trim());
             EmployeeValidator.validateForAdd(employee);
-            if (imagePath == null) {
+            if (selectedPhoto == null) {
                 throw new ValidationException("Choose a photo for the employee.");
             }
-            employeeDao.add(employee, imagePath);
+            employeeDao.add(employee);
             JOptionPane.showMessageDialog(this, "Employee added.");
             clear();
         } catch (ValidationException e) {
             JOptionPane.showMessageDialog(this, e.getMessage(), "Add employee", JOptionPane.ERROR_MESSAGE);
-        } catch (IOException e) {
-            JOptionPane.showMessageDialog(this, "Could not read the selected photo.", "Add employee", JOptionPane.ERROR_MESSAGE);
         } catch (SQLException e) {
             JOptionPane.showMessageDialog(this, "Could not add the employee.", "Add employee", JOptionPane.ERROR_MESSAGE);
         }
@@ -530,18 +522,28 @@ public class addEmployee extends javax.swing.JFrame {
     }//GEN-LAST:event_btnBackActionPerformed
 
     private void btnDeleteActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnDeleteActionPerformed
+        if (loadedEmployeeId == null || !loadedEmployeeId.equals(txtid.getText().trim())) {
+            JOptionPane.showMessageDialog(this, "Search for the employee before deleting their profile.");
+            return;
+        }
+        int choice = JOptionPane.showConfirmDialog(this,
+                "Delete employee " + loadedEmployeeId + "?", "Delete employee",
+                JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE);
+        if (choice != JOptionPane.YES_OPTION) {
+            return;
+        }
+
         try {
-            employeeDao.delete(txtid.getText());
-            JOptionPane.showMessageDialog(null, "Record Deleted");
-            clear();
-        } catch (Exception e) {
-            JOptionPane.showMessageDialog(null, e);
-        }finally{
-            try {
-                database.closeResults();
-            } catch (Exception e) {
-                JOptionPane.showMessageDialog(null, e);
+            if (employeeDao.delete(loadedEmployeeId)) {
+                JOptionPane.showMessageDialog(this, "Employee deleted.");
+                clear();
+            } else {
+                JOptionPane.showMessageDialog(this,
+                        "The employee is missing or has allowance or deduction records.",
+                        "Delete employee", JOptionPane.WARNING_MESSAGE);
             }
+        } catch (SQLException e) {
+            JOptionPane.showMessageDialog(this, "Could not delete the employee.", "Delete employee", JOptionPane.ERROR_MESSAGE);
         }
     }//GEN-LAST:event_btnDeleteActionPerformed
 
@@ -581,16 +583,26 @@ public class addEmployee extends javax.swing.JFrame {
         employee.setDateHired(txthire.getText().trim());
         employee.setJobTitle(txtjob.getText().trim());
         employee.setStatus(txtsta.getText().trim());
+        employee.setImage(selectedPhoto);
         return employee;
     }
 
-    public ImageIcon resizePic (String picPath){
-        ImageIcon myImg = new ImageIcon(picPath);
-        Image img = myImg.getImage().getScaledInstance(limg.getWidth(), limg.getHeight(), Image.SCALE_SMOOTH);
-        ImageIcon myPic = new ImageIcon(img);
-        return myPic;
+    private void showPhoto(byte[] photo) {
+        limg.setIcon(null);
+        if (photo != null && photo.length > 0) {
+            ImageIcon icon = new ImageIcon(photo);
+            if (icon.getIconWidth() > 0 && icon.getIconHeight() > 0) {
+                double scale = Math.min((double) limg.getWidth() / icon.getIconWidth(),
+                        (double) limg.getHeight() / icon.getIconHeight());
+                int width = Math.max(1, (int) (icon.getIconWidth() * scale));
+                int height = Math.max(1, (int) (icon.getIconHeight() * scale));
+                limg.setIcon(new ImageIcon(icon.getImage().getScaledInstance(width, height, Image.SCALE_SMOOTH)));
+            }
+        }
     }
+
     private void displayEmployee(Employee employee) {
+        loadedEmployeeId = employee.getId();
         txtid.setText(employee.getId());
         txtfn.setText(employee.getFirstName());
         txtln.setText(employee.getLastName());
@@ -612,15 +624,8 @@ public class addEmployee extends javax.swing.JFrame {
         rmale.setSelected("Male".equals(gender));
         rfemale.setSelected("Female".equals(gender));
 
-        imagePath = null;
-        byte[] image = employee.getImage();
-        if (image == null || image.length == 0) {
-            limg.setIcon(null);
-        } else {
-            Image photo = new ImageIcon(image).getImage();
-            Image resized = photo.getScaledInstance(limg.getWidth(), limg.getHeight(), Image.SCALE_SMOOTH);
-            limg.setIcon(new ImageIcon(resized));
-        }
+        selectedPhoto = null;
+        showPhoto(employee.getImage());
     }
 
     private void clear() {
@@ -649,7 +654,8 @@ public class addEmployee extends javax.swing.JFrame {
         rmale.setSelected(false);
         rfemale.setSelected(false);
         gender = null;
-        imagePath = null;
+        loadedEmployeeId = null;
+        selectedPhoto = null;
     }
     /**
      * @param args the command line arguments
