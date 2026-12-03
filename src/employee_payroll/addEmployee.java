@@ -8,6 +8,7 @@ package employee_payroll;
 import DAO.DatabaseSession;
 import DAO.EmployeeDao;
 import exceptions.ValidationException;
+import logic.EmployeeValidator;
 import model.Employee;
 import logic.SessionManager;
 import model.UserSession;
@@ -16,6 +17,7 @@ import java.awt.Dimension;
 import java.awt.Image;
 import java.awt.Toolkit;
 import java.io.File;
+import java.io.IOException;
 import java.sql.SQLException;
 import javax.swing.ImageIcon;
 import javax.swing.JFileChooser;
@@ -476,35 +478,22 @@ public class addEmployee extends javax.swing.JFrame {
 
     private void btnaddActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnaddActionPerformed
         try {
-            Employee employee = new Employee();
-            employee.setId(txtid.getText());
-            employee.setFirstName(txtfn.getText());
-            employee.setLastName(txtln.getText());
+            Employee employee = readEmployeeProfile();
             employee.setGender(gender);
-            employee.setDateOfBirth(txtdob.getText());
-            employee.setEmail(txtemail.getText());
-            employee.setContact(txtcontact.getText());
-            employee.setPresentAddress(txtpa.getText());
-            employee.setPermanentAddress(txtpera.getText());
-            employee.setHouse(txtapt.getText());
-            employee.setPostCode(txtpc.getText());
-            employee.setDepartment(txtdep.getText());
-            employee.setDesignation(txtdes.getText());
-            employee.setDateHired(txthire.getText());
-            employee.setSalary(txtbsal.getText());
-            employee.setJobTitle(txtjob.getText());
-            employee.setStatus(txtsta.getText());
-            employeeDao.add(employee, imagePath);
-            JOptionPane.showMessageDialog(null, "Data saved successfully");
-            clear();
-        } catch (Exception e) {
-            JOptionPane.showMessageDialog(null, e);
-        }finally{
-            try {
-                database.closeResults();
-            } catch (Exception e) {
-                JOptionPane.showMessageDialog(null, e);
+            employee.setSalary(txtbsal.getText().trim());
+            EmployeeValidator.validateForAdd(employee);
+            if (imagePath == null) {
+                throw new ValidationException("Choose a photo for the employee.");
             }
+            employeeDao.add(employee, imagePath);
+            JOptionPane.showMessageDialog(this, "Employee added.");
+            clear();
+        } catch (ValidationException e) {
+            JOptionPane.showMessageDialog(this, e.getMessage(), "Add employee", JOptionPane.ERROR_MESSAGE);
+        } catch (IOException e) {
+            JOptionPane.showMessageDialog(this, "Could not read the selected photo.", "Add employee", JOptionPane.ERROR_MESSAGE);
+        } catch (SQLException e) {
+            JOptionPane.showMessageDialog(this, "Could not add the employee.", "Add employee", JOptionPane.ERROR_MESSAGE);
         }
     }//GEN-LAST:event_btnaddActionPerformed
 
@@ -558,22 +547,8 @@ public class addEmployee extends javax.swing.JFrame {
 
     private void btnUpdateActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnUpdateActionPerformed
         try {
-            Employee employee = new Employee();
-            employee.setId(txtid.getText());
-            employee.setFirstName(txtfn.getText());
-            employee.setLastName(txtln.getText());
-            employee.setDateOfBirth(txtdob.getText());
-            employee.setEmail(txtemail.getText());
-            employee.setContact(txtcontact.getText());
-            employee.setPresentAddress(txtpa.getText());
-            employee.setPermanentAddress(txtpera.getText());
-            employee.setHouse(txtapt.getText());
-            employee.setPostCode(txtpc.getText());
-            employee.setDepartment(txtdep.getText());
-            employee.setDesignation(txtdes.getText());
-            employee.setDateHired(txthire.getText());
-            employee.setJobTitle(txtjob.getText());
-            employee.setStatus(txtsta.getText());
+            Employee employee = readEmployeeProfile();
+            EmployeeValidator.validateProfile(employee);
 
             if (employeeDao.update(employee)) {
                 JOptionPane.showMessageDialog(this, "Employee profile updated.");
@@ -587,6 +562,27 @@ public class addEmployee extends javax.swing.JFrame {
             JOptionPane.showMessageDialog(this, "Could not update the employee profile.", "Update employee", JOptionPane.ERROR_MESSAGE);
         }
     }//GEN-LAST:event_btnUpdateActionPerformed
+
+    private Employee readEmployeeProfile() {
+        Employee employee = new Employee();
+        employee.setId(txtid.getText().trim());
+        employee.setFirstName(txtfn.getText().trim());
+        employee.setLastName(txtln.getText().trim());
+        String dateOfBirth = txtdob.getText().trim();
+        employee.setDateOfBirth(dateOfBirth.isEmpty() ? null : dateOfBirth);
+        employee.setEmail(txtemail.getText().trim());
+        employee.setContact(txtcontact.getText().trim());
+        employee.setPresentAddress(txtpa.getText().trim());
+        employee.setPermanentAddress(txtpera.getText().trim());
+        employee.setHouse(txtapt.getText().trim());
+        employee.setPostCode(txtpc.getText().trim());
+        employee.setDepartment(txtdep.getText().trim());
+        employee.setDesignation(txtdes.getText().trim());
+        employee.setDateHired(txthire.getText().trim());
+        employee.setJobTitle(txtjob.getText().trim());
+        employee.setStatus(txtsta.getText().trim());
+        return employee;
+    }
 
     public ImageIcon resizePic (String picPath){
         ImageIcon myImg = new ImageIcon(picPath);

@@ -1,7 +1,6 @@
 package DAO;
 
 import exceptions.ValidationException;
-import java.io.File;
 import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.InputStream;
@@ -51,27 +50,28 @@ public class EmployeeDao {
                 + "(emp_id, f_name, l_name, gender, dob, email, contact,"
                 + "p_add, per_add, house, pcode, dept, designation, date_hire,"
                 + "salary, job_t, status,image) values (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)";
-        db.ps = db.con.prepareStatement(sql);
-        db.ps.setString(1, employee.getId());
-        db.ps.setString(2, employee.getFirstName());
-        db.ps.setString(3, employee.getLastName());
-        db.ps.setString(4, employee.getGender());
-        db.ps.setString(5, employee.getDateOfBirth());
-        db.ps.setString(6, employee.getEmail());
-        db.ps.setString(7, employee.getContact());
-        db.ps.setString(8, employee.getPresentAddress());
-        db.ps.setString(9, employee.getPermanentAddress());
-        db.ps.setString(10, employee.getHouse());
-        db.ps.setString(11, employee.getPostCode());
-        db.ps.setString(12, employee.getDepartment());
-        db.ps.setString(13, employee.getDesignation());
-        db.ps.setString(14, employee.getDateHired());
-        db.ps.setString(15, employee.getSalary());
-        db.ps.setString(16, employee.getJobTitle());
-        db.ps.setString(17, employee.getStatus());
-        InputStream image = new FileInputStream(new File(imagePath));
-        db.ps.setBlob(18, image);
-        db.ps.execute();
+        try (InputStream image = new FileInputStream(imagePath);
+                PreparedStatement statement = db.con.prepareStatement(sql)) {
+            statement.setString(1, employee.getId());
+            statement.setString(2, employee.getFirstName());
+            statement.setString(3, employee.getLastName());
+            statement.setString(4, employee.getGender());
+            statement.setString(5, employee.getDateOfBirth());
+            statement.setString(6, employee.getEmail());
+            statement.setString(7, employee.getContact());
+            statement.setString(8, employee.getPresentAddress());
+            statement.setString(9, employee.getPermanentAddress());
+            statement.setString(10, employee.getHouse());
+            statement.setString(11, employee.getPostCode());
+            statement.setString(12, employee.getDepartment());
+            statement.setString(13, employee.getDesignation());
+            statement.setString(14, employee.getDateHired());
+            statement.setString(15, employee.getSalary());
+            statement.setString(16, employee.getJobTitle());
+            statement.setString(17, employee.getStatus());
+            statement.setBlob(18, image);
+            statement.executeUpdate();
+        }
     }
 
     public void delete(String id) throws SQLException {
