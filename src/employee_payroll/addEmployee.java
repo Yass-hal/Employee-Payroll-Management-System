@@ -7,6 +7,7 @@ package employee_payroll;
 
 import DAO.DatabaseSession;
 import DAO.EmployeeDao;
+import exceptions.ValidationException;
 import model.Employee;
 import logic.SessionManager;
 import model.UserSession;
@@ -557,45 +558,33 @@ public class addEmployee extends javax.swing.JFrame {
 
     private void btnUpdateActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnUpdateActionPerformed
         try {
-            String val1 = txtid.getText();
-            String val2 = txtfn.getText();
-            String val3 = txtln.getText();
-            String val4 = txtdob.getText();
-            String val5 = txtemail.getText();
-            String val6 = txtcontact.getText();
-            String val7 = txtpa.getText();
-            String val8 = txtpera.getText();
-            String val9 = txtapt.getText();
-            String val10 = txtpc.getText();
-            String val11 = txtdep.getText();
-            String val12= txtdes.getText();
-            String val13 = txthire.getText();
-            String val14 = txtbsal.getText();
-            String val15 = txtjob.getText();
-            String val16 = txtsta.getText();
-            
-            
             Employee employee = new Employee();
-            employee.setId(val1);
-            employee.setFirstName(val2);
-            employee.setLastName(val3);
-            employee.setDateOfBirth(val4);
-            employee.setEmail(val5);
-            employee.setContact(val6);
-            employee.setPresentAddress(val7);
-            employee.setPermanentAddress(val8);
-            employee.setHouse(val9);
-            employee.setPostCode(val10);
-            employee.setDepartment(val11);
-            employee.setDesignation(val12);
-            employee.setDateHired(val13);
-            employee.setSalary(val14);
-            employee.setJobTitle(val15);
-            employee.setStatus(val16);
-            employeeDao.update(employee);
-            JOptionPane.showMessageDialog(null, "Record Updated");
-            clear();
-        } catch (Exception e) {
+            employee.setId(txtid.getText());
+            employee.setFirstName(txtfn.getText());
+            employee.setLastName(txtln.getText());
+            employee.setDateOfBirth(txtdob.getText());
+            employee.setEmail(txtemail.getText());
+            employee.setContact(txtcontact.getText());
+            employee.setPresentAddress(txtpa.getText());
+            employee.setPermanentAddress(txtpera.getText());
+            employee.setHouse(txtapt.getText());
+            employee.setPostCode(txtpc.getText());
+            employee.setDepartment(txtdep.getText());
+            employee.setDesignation(txtdes.getText());
+            employee.setDateHired(txthire.getText());
+            employee.setJobTitle(txtjob.getText());
+            employee.setStatus(txtsta.getText());
+
+            if (employeeDao.update(employee)) {
+                JOptionPane.showMessageDialog(this, "Employee profile updated.");
+                clear();
+            } else {
+                JOptionPane.showMessageDialog(this, "No employee profile was updated.");
+            }
+        } catch (ValidationException e) {
+            JOptionPane.showMessageDialog(this, e.getMessage(), "Update employee", JOptionPane.ERROR_MESSAGE);
+        } catch (SQLException e) {
+            JOptionPane.showMessageDialog(this, "Could not update the employee profile.", "Update employee", JOptionPane.ERROR_MESSAGE);
         }
     }//GEN-LAST:event_btnUpdateActionPerformed
 

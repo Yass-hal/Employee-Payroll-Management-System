@@ -1,9 +1,11 @@
 package DAO;
 
+import exceptions.ValidationException;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.sql.PreparedStatement;
 import java.sql.SQLException;
 import model.Employee;
 
@@ -79,13 +81,32 @@ public class EmployeeDao {
         db.ps.execute();
     }
 
-    public void update(Employee employee) throws SQLException {
-        String sql = "update employee set emp_id ='"+employee.getId()+"',f_name ='"+employee.getFirstName()+"',"
-                + "l_name = '"+employee.getLastName()+"',dob='"+employee.getDateOfBirth()+"',email='"+employee.getEmail()+"',contact='"+employee.getContact()+"',"
-                +"p_add='"+employee.getPresentAddress()+"',per_add='"+employee.getPermanentAddress()+"',house='"+employee.getHouse()+"',pcode='"+employee.getPostCode()+"',"
-                +"dept='"+employee.getDepartment()+"',designation='"+employee.getDesignation()+"',date_hire='"+employee.getDateHired()+"',salary='"+employee.getSalary()+"',"
-                +"job_t='"+employee.getJobTitle()+"',status='"+employee.getStatus()+"' where emp_id='"+employee.getId()+"'  ";
-        db.ps = db.con.prepareStatement(sql);
-        db.ps.execute();
+    public boolean update(Employee employee) throws SQLException {
+        String id = employee.getId();
+        if (id == null || !id.trim().matches("[0-9]+")) {
+            throw new ValidationException("Enter a valid employee ID.");
+        }
+
+        String sql = "UPDATE employee SET f_name = ?, l_name = ?, dob = ?, email = ?, contact = ?, "
+                + "p_add = ?, per_add = ?, house = ?, pcode = ?, dept = ?, designation = ?, "
+                + "date_hire = ?, job_t = ?, status = ? WHERE emp_id = ?";
+        try (PreparedStatement statement = db.con.prepareStatement(sql)) {
+            statement.setString(1, employee.getFirstName());
+            statement.setString(2, employee.getLastName());
+            statement.setString(3, employee.getDateOfBirth());
+            statement.setString(4, employee.getEmail());
+            statement.setString(5, employee.getContact());
+            statement.setString(6, employee.getPresentAddress());
+            statement.setString(7, employee.getPermanentAddress());
+            statement.setString(8, employee.getHouse());
+            statement.setString(9, employee.getPostCode());
+            statement.setString(10, employee.getDepartment());
+            statement.setString(11, employee.getDesignation());
+            statement.setString(12, employee.getDateHired());
+            statement.setString(13, employee.getJobTitle());
+            statement.setString(14, employee.getStatus());
+            statement.setString(15, id.trim());
+            return statement.executeUpdate() > 0;
+        }
     }
 }
