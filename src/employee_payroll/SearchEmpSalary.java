@@ -6,9 +6,9 @@
 package employee_payroll;
 
 import DAO.DatabaseConnectionProvider;
-import DAO.DatabaseSession;
 import DAO.JdbcEmployeeReader;
 import DAO.PayslipDao;
+import contracts.PayrollSummaryReader;
 import exceptions.PersistenceException;
 import exceptions.ValidationException;
 import logic.SessionManager;
@@ -17,10 +17,17 @@ import model.UserSession;
 import java.awt.Dimension;
 import java.awt.Toolkit;
 import java.io.File;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.Locale;
 import javax.swing.JFileChooser;
 import javax.swing.JOptionPane;
+import javax.swing.filechooser.FileNameExtensionFilter;
 import logic.EmployeeService;
 import model.EmployeeInfo;
+import model.PayrollSummary;
+import report.PdfPayslipWriter;
 
 /**
  *
@@ -28,7 +35,7 @@ import model.EmployeeInfo;
  */
 public class SearchEmpSalary extends javax.swing.JFrame {
     private final EmployeeService employeeService;
-    private PayslipDao payslipDao;
+    private final PayrollSummaryReader payrollReader = new PayslipDao(new DatabaseConnectionProvider());
 
     /**
      * Creates new form SearchEmpSalary
@@ -40,6 +47,7 @@ public class SearchEmpSalary extends javax.swing.JFrame {
     SearchEmpSalary(EmployeeService employeeService) {
         this.employeeService = employeeService;
         initComponents();
+        btnGenSleap.setText("Save payslip");
         btnGenSleap.setEnabled(false);
         Toolkit toolkit = getToolkit();
         Dimension size = toolkit.getScreenSize();
@@ -332,25 +340,36 @@ public class SearchEmpSalary extends javax.swing.JFrame {
     }
 
     private void btnGenSleapActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnGenSleapActionPerformed
-        String value = txtfn.getText();
-        String value0 = txtln.getText();
-        String value1 = txtid.getText();
-        String value2 = txtdes.getText();
-        
-        JFileChooser dialog = new JFileChooser();
-        dialog.setSelectedFile(new File(value+" "+value0+"-Salary Slip"+".pdf"));
-        int dialogresult = dialog.showSaveDialog(null);
-        if (dialogresult == JFileChooser.APPROVE_OPTION){
-            String filePath = dialog.getSelectedFile().getPath();
-            
-            try {
-                if (payslipDao == null) {
-                    payslipDao = new PayslipDao(new DatabaseSession());
-                }
-                float total = payslipDao.calculateTotal(value1, txtsal.getText());
-            } catch (Exception e) {
-                JOptionPane.showMessageDialog(null, e);
+        try {
+            PayrollSummary summary = payrollReader.getSummary(txtid.getText())
+                    .orElseThrow(() -> new ValidationException("The employee could not be found."));
+
+            JFileChooser chooser = new JFileChooser();
+            chooser.setFileFilter(new FileNameExtensionFilter("PDF files", "pdf"));
+            chooser.setSelectedFile(new File(summary.employee().id() + "-Payslip.pdf"));
+            if (chooser.showSaveDialog(this) != JFileChooser.APPROVE_OPTION) {
+                return;
             }
+
+            Path destination = chooser.getSelectedFile().toPath();
+            if (!destination.getFileName().toString().toLowerCase(Locale.ROOT).endsWith(".pdf")) {
+                destination = destination.resolveSibling(destination.getFileName() + ".pdf");
+            }
+            if (Files.isDirectory(destination)) {
+                throw new ValidationException("Choose a filename for the payslip.");
+            }
+            boolean overwrite = Files.exists(destination);
+            if (overwrite && JOptionPane.showConfirmDialog(this, "Replace the existing PDF?",
+                    "Save payslip", JOptionPane.YES_NO_OPTION) != JOptionPane.YES_OPTION) {
+                return;
+            }
+
+            new PdfPayslipWriter().write(summary, destination, overwrite);
+            JOptionPane.showMessageDialog(this, "Payslip saved.");
+        } catch (ValidationException | PersistenceException e) {
+            JOptionPane.showMessageDialog(this, e.getMessage(), "Save payslip", JOptionPane.ERROR_MESSAGE);
+        } catch (IOException e) {
+            JOptionPane.showMessageDialog(this, "Could not save the payslip PDF.", "Save payslip", JOptionPane.ERROR_MESSAGE);
         }
     }//GEN-LAST:event_btnGenSleapActionPerformed
 

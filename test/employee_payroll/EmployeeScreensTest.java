@@ -88,7 +88,7 @@ public class EmployeeScreensTest {
             JRadioButton male = field(screen, "rmale", JRadioButton.class);
             JRadioButton female = field(screen, "rfemale", JRadioButton.class);
             male.doClick();
-            screen.imagePath = "selected-photo.png";
+            screen.selectedPhoto = new byte[] {1};
 
             field(screen, "btnClear", JButton.class).doClick();
 
@@ -97,7 +97,7 @@ public class EmployeeScreensTest {
             assertTrue(male.isVisible());
             assertTrue(female.isVisible());
             assertNull(field(screen, "gender", String.class));
-            assertNull(screen.imagePath);
+            assertNull(screen.selectedPhoto);
         });
     }
 

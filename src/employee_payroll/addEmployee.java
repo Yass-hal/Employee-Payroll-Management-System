@@ -7,6 +7,9 @@ package employee_payroll;
 
 import DAO.DatabaseSession;
 import DAO.EmployeeDao;
+import exceptions.ValidationException;
+import logic.EmployeePhoto;
+import logic.EmployeeValidator;
 import model.Employee;
 import logic.SessionManager;
 import model.UserSession;
@@ -14,7 +17,7 @@ import model.UserSession;
 import java.awt.Dimension;
 import java.awt.Image;
 import java.awt.Toolkit;
-import java.io.File;
+import java.io.IOException;
 import java.sql.SQLException;
 import javax.swing.ImageIcon;
 import javax.swing.JFileChooser;
@@ -31,7 +34,8 @@ public class addEmployee extends javax.swing.JFrame {
 
 
     private String gender;
-    String imagePath = null;
+    private String loadedEmployeeId;
+    byte[] selectedPhoto;
     /**
      * Creates new form addEmployee
      */
@@ -449,61 +453,39 @@ public class addEmployee extends javax.swing.JFrame {
     }//GEN-LAST:event_btnClearActionPerformed
 
     private void btnbrowseActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnbrowseActionPerformed
-        JFileChooser fc = new JFileChooser();
-        fc.setCurrentDirectory(new File(System.getProperty("user.home")));
-        
-        //File Extension
-        FileNameExtensionFilter fFilter = new FileNameExtensionFilter("*.Images","jpg","png","gif");
-        fc.addChoosableFileFilter(fFilter);
-        
-        int fileState = fc.showSaveDialog(null);
-        
-        //if user select a file
-        if (fileState == JFileChooser.APPROVE_OPTION) {
-            File selectedFile = fc.getSelectedFile();
-            String path = selectedFile.getAbsolutePath();
-            imagePath = path;
-            
-            //display the image in jLabel
-            limg.setIcon(resizePic(path));
+        JFileChooser chooser = new JFileChooser();
+        chooser.setFileFilter(new FileNameExtensionFilter("Employee photos", "jpg", "jpeg", "png", "gif"));
+        chooser.setAcceptAllFileFilterUsed(false);
+        if (chooser.showOpenDialog(this) != JFileChooser.APPROVE_OPTION) {
+            return;
         }
-        // if the user cancel
-        else if (fileState == JFileChooser.CANCEL_OPTION) {
-            JOptionPane.showMessageDialog(null, "No image selected");
+
+        try {
+            selectedPhoto = EmployeePhoto.read(chooser.getSelectedFile().toPath());
+            showPhoto(selectedPhoto);
+        } catch (ValidationException e) {
+            JOptionPane.showMessageDialog(this, e.getMessage(), "Employee photo", JOptionPane.ERROR_MESSAGE);
+        } catch (IOException e) {
+            JOptionPane.showMessageDialog(this, "Could not read the selected photo.", "Employee photo", JOptionPane.ERROR_MESSAGE);
         }
     }//GEN-LAST:event_btnbrowseActionPerformed
 
     private void btnaddActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnaddActionPerformed
         try {
-            Employee employee = new Employee();
-            employee.setId(txtid.getText());
-            employee.setFirstName(txtfn.getText());
-            employee.setLastName(txtln.getText());
+            Employee employee = readEmployeeProfile();
             employee.setGender(gender);
-            employee.setDateOfBirth(txtdob.getText());
-            employee.setEmail(txtemail.getText());
-            employee.setContact(txtcontact.getText());
-            employee.setPresentAddress(txtpa.getText());
-            employee.setPermanentAddress(txtpera.getText());
-            employee.setHouse(txtapt.getText());
-            employee.setPostCode(txtpc.getText());
-            employee.setDepartment(txtdep.getText());
-            employee.setDesignation(txtdes.getText());
-            employee.setDateHired(txthire.getText());
-            employee.setSalary(txtbsal.getText());
-            employee.setJobTitle(txtjob.getText());
-            employee.setStatus(txtsta.getText());
-            employeeDao.add(employee, imagePath);
-            JOptionPane.showMessageDialog(null, "Data saved successfully");
-            clear();
-        } catch (Exception e) {
-            JOptionPane.showMessageDialog(null, e);
-        }finally{
-            try {
-                database.closeResults();
-            } catch (Exception e) {
-                JOptionPane.showMessageDialog(null, e);
+            employee.setSalary(txtbsal.getText().trim());
+            EmployeeValidator.validateForAdd(employee);
+            if (selectedPhoto == null) {
+                throw new ValidationException("Choose a photo for the employee.");
             }
+            employeeDao.add(employee);
+            JOptionPane.showMessageDialog(this, "Employee added.");
+            clear();
+        } catch (ValidationException e) {
+            JOptionPane.showMessageDialog(this, e.getMessage(), "Add employee", JOptionPane.ERROR_MESSAGE);
+        } catch (SQLException e) {
+            JOptionPane.showMessageDialog(this, "Could not add the employee.", "Add employee", JOptionPane.ERROR_MESSAGE);
         }
     }//GEN-LAST:event_btnaddActionPerformed
 
@@ -540,72 +522,87 @@ public class addEmployee extends javax.swing.JFrame {
     }//GEN-LAST:event_btnBackActionPerformed
 
     private void btnDeleteActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnDeleteActionPerformed
+        if (loadedEmployeeId == null || !loadedEmployeeId.equals(txtid.getText().trim())) {
+            JOptionPane.showMessageDialog(this, "Search for the employee before deleting their profile.");
+            return;
+        }
+        int choice = JOptionPane.showConfirmDialog(this,
+                "Delete employee " + loadedEmployeeId + "?", "Delete employee",
+                JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE);
+        if (choice != JOptionPane.YES_OPTION) {
+            return;
+        }
+
         try {
-            employeeDao.delete(txtid.getText());
-            JOptionPane.showMessageDialog(null, "Record Deleted");
-            clear();
-        } catch (Exception e) {
-            JOptionPane.showMessageDialog(null, e);
-        }finally{
-            try {
-                database.closeResults();
-            } catch (Exception e) {
-                JOptionPane.showMessageDialog(null, e);
+            if (employeeDao.delete(loadedEmployeeId)) {
+                JOptionPane.showMessageDialog(this, "Employee deleted.");
+                clear();
+            } else {
+                JOptionPane.showMessageDialog(this,
+                        "The employee is missing or has allowance or deduction records.",
+                        "Delete employee", JOptionPane.WARNING_MESSAGE);
             }
+        } catch (SQLException e) {
+            JOptionPane.showMessageDialog(this, "Could not delete the employee.", "Delete employee", JOptionPane.ERROR_MESSAGE);
         }
     }//GEN-LAST:event_btnDeleteActionPerformed
 
     private void btnUpdateActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnUpdateActionPerformed
         try {
-            String val1 = txtid.getText();
-            String val2 = txtfn.getText();
-            String val3 = txtln.getText();
-            String val4 = txtdob.getText();
-            String val5 = txtemail.getText();
-            String val6 = txtcontact.getText();
-            String val7 = txtpa.getText();
-            String val8 = txtpera.getText();
-            String val9 = txtapt.getText();
-            String val10 = txtpc.getText();
-            String val11 = txtdep.getText();
-            String val12= txtdes.getText();
-            String val13 = txthire.getText();
-            String val14 = txtbsal.getText();
-            String val15 = txtjob.getText();
-            String val16 = txtsta.getText();
-            
-            
-            Employee employee = new Employee();
-            employee.setId(val1);
-            employee.setFirstName(val2);
-            employee.setLastName(val3);
-            employee.setDateOfBirth(val4);
-            employee.setEmail(val5);
-            employee.setContact(val6);
-            employee.setPresentAddress(val7);
-            employee.setPermanentAddress(val8);
-            employee.setHouse(val9);
-            employee.setPostCode(val10);
-            employee.setDepartment(val11);
-            employee.setDesignation(val12);
-            employee.setDateHired(val13);
-            employee.setSalary(val14);
-            employee.setJobTitle(val15);
-            employee.setStatus(val16);
-            employeeDao.update(employee);
-            JOptionPane.showMessageDialog(null, "Record Updated");
-            clear();
-        } catch (Exception e) {
+            Employee employee = readEmployeeProfile();
+            EmployeeValidator.validateProfile(employee);
+
+            if (employeeDao.update(employee)) {
+                JOptionPane.showMessageDialog(this, "Employee profile updated.");
+                clear();
+            } else {
+                JOptionPane.showMessageDialog(this, "No employee profile was updated.");
+            }
+        } catch (ValidationException e) {
+            JOptionPane.showMessageDialog(this, e.getMessage(), "Update employee", JOptionPane.ERROR_MESSAGE);
+        } catch (SQLException e) {
+            JOptionPane.showMessageDialog(this, "Could not update the employee profile.", "Update employee", JOptionPane.ERROR_MESSAGE);
         }
     }//GEN-LAST:event_btnUpdateActionPerformed
 
-    public ImageIcon resizePic (String picPath){
-        ImageIcon myImg = new ImageIcon(picPath);
-        Image img = myImg.getImage().getScaledInstance(limg.getWidth(), limg.getHeight(), Image.SCALE_SMOOTH);
-        ImageIcon myPic = new ImageIcon(img);
-        return myPic;
+    private Employee readEmployeeProfile() {
+        Employee employee = new Employee();
+        employee.setId(txtid.getText().trim());
+        employee.setFirstName(txtfn.getText().trim());
+        employee.setLastName(txtln.getText().trim());
+        String dateOfBirth = txtdob.getText().trim();
+        employee.setDateOfBirth(dateOfBirth.isEmpty() ? null : dateOfBirth);
+        employee.setEmail(txtemail.getText().trim());
+        employee.setContact(txtcontact.getText().trim());
+        employee.setPresentAddress(txtpa.getText().trim());
+        employee.setPermanentAddress(txtpera.getText().trim());
+        employee.setHouse(txtapt.getText().trim());
+        employee.setPostCode(txtpc.getText().trim());
+        employee.setDepartment(txtdep.getText().trim());
+        employee.setDesignation(txtdes.getText().trim());
+        employee.setDateHired(txthire.getText().trim());
+        employee.setJobTitle(txtjob.getText().trim());
+        employee.setStatus(txtsta.getText().trim());
+        employee.setImage(selectedPhoto);
+        return employee;
     }
+
+    private void showPhoto(byte[] photo) {
+        limg.setIcon(null);
+        if (photo != null && photo.length > 0) {
+            ImageIcon icon = new ImageIcon(photo);
+            if (icon.getIconWidth() > 0 && icon.getIconHeight() > 0) {
+                double scale = Math.min((double) limg.getWidth() / icon.getIconWidth(),
+                        (double) limg.getHeight() / icon.getIconHeight());
+                int width = Math.max(1, (int) (icon.getIconWidth() * scale));
+                int height = Math.max(1, (int) (icon.getIconHeight() * scale));
+                limg.setIcon(new ImageIcon(icon.getImage().getScaledInstance(width, height, Image.SCALE_SMOOTH)));
+            }
+        }
+    }
+
     private void displayEmployee(Employee employee) {
+        loadedEmployeeId = employee.getId();
         txtid.setText(employee.getId());
         txtfn.setText(employee.getFirstName());
         txtln.setText(employee.getLastName());
@@ -627,15 +624,8 @@ public class addEmployee extends javax.swing.JFrame {
         rmale.setSelected("Male".equals(gender));
         rfemale.setSelected("Female".equals(gender));
 
-        imagePath = null;
-        byte[] image = employee.getImage();
-        if (image == null || image.length == 0) {
-            limg.setIcon(null);
-        } else {
-            Image photo = new ImageIcon(image).getImage();
-            Image resized = photo.getScaledInstance(limg.getWidth(), limg.getHeight(), Image.SCALE_SMOOTH);
-            limg.setIcon(new ImageIcon(resized));
-        }
+        selectedPhoto = null;
+        showPhoto(employee.getImage());
     }
 
     private void clear() {
@@ -664,7 +654,8 @@ public class addEmployee extends javax.swing.JFrame {
         rmale.setSelected(false);
         rfemale.setSelected(false);
         gender = null;
-        imagePath = null;
+        loadedEmployeeId = null;
+        selectedPhoto = null;
     }
     /**
      * @param args the command line arguments

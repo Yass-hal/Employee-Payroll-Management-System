@@ -36,21 +36,24 @@ public class JdbcEmployeeReader implements EmployeeReader {
                     return Optional.empty();
                 }
 
-                EmployeeInfo employee = new EmployeeInfo(
-                        results.getString("emp_id"),
-                        results.getString("f_name"),
-                        results.getString("l_name"),
-                        results.getString("dob"),
-                        results.getString("dept"),
-                        results.getString("designation"),
-                        results.getString("date_hire"),
-                        results.getString("job_t"),
-                        results.getString("status"),
-                        results.getBigDecimal("salary"));
-                return Optional.of(employee);
+                return Optional.of(readEmployee(results));
             }
         } catch (SQLException e) {
             throw new PersistenceException("Cannot read employee information.", e);
         }
+    }
+
+    static EmployeeInfo readEmployee(ResultSet results) throws SQLException {
+        return new EmployeeInfo(
+                results.getString("emp_id"),
+                results.getString("f_name"),
+                results.getString("l_name"),
+                results.getString("dob"),
+                results.getString("dept"),
+                results.getString("designation"),
+                results.getString("date_hire"),
+                results.getString("job_t"),
+                results.getString("status"),
+                results.getBigDecimal("salary"));
     }
 }
