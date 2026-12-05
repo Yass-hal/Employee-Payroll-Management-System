@@ -5,7 +5,7 @@
  */
 package employee_payroll;
 
-import DAO.DatabaseSession;
+import DAO.DatabaseConnectionProvider;
 import DAO.EmployeeDao;
 import exceptions.ValidationException;
 import logic.EmployeePhoto;
@@ -29,8 +29,7 @@ import javax.swing.filechooser.FileNameExtensionFilter;
  * @author ZI Zohir
  */
 public class addEmployee extends javax.swing.JFrame {
-    private DatabaseSession database;
-    private EmployeeDao employeeDao;
+    private final EmployeeDao employeeDao;
 
 
     private String gender;
@@ -41,8 +40,7 @@ public class addEmployee extends javax.swing.JFrame {
      */
     public addEmployee() {
         initComponents();
-        database = new DatabaseSession();
-        employeeDao = new EmployeeDao(database);
+        employeeDao = new EmployeeDao(new DatabaseConnectionProvider());
         Toolkit toolkit = getToolkit();
         Dimension size = toolkit.getScreenSize();
         setLocation(size.width/2 - getWidth()/2, size.height/2 - getHeight()/2);
@@ -506,12 +504,6 @@ public class addEmployee extends javax.swing.JFrame {
         } catch (SQLException e) {
             clearEmployeeFields();
             JOptionPane.showMessageDialog(this, "Could not load the employee.", "Employee search", JOptionPane.ERROR_MESSAGE);
-        } finally {
-            try {
-                database.closeResults();
-            } catch (Exception e) {
-                JOptionPane.showMessageDialog(this, e);
-            }
         }
     }//GEN-LAST:event_txtsearchKeyReleased
 
