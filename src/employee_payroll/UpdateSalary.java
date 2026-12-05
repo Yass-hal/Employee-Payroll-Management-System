@@ -1,6 +1,6 @@
 package employee_payroll;
 
-import DAO.DatabaseSession;
+import DAO.DatabaseConnectionProvider;
 import DAO.EmployeeDao;
 import DAO.SalaryDao;
 import contracts.SalaryAdjustmentStrategy;
@@ -30,7 +30,6 @@ import javax.swing.JOptionPane;
  * @author ZI Zohir
  */
 public class UpdateSalary extends javax.swing.JFrame {
-    private final DatabaseSession database;
     private final EmployeeDao employeeDao;
     private final SalaryService salaryService = new SalaryService(new SalaryDao());
     private String selectedSearch;
@@ -41,8 +40,7 @@ public class UpdateSalary extends javax.swing.JFrame {
      */
     public UpdateSalary() {
         initComponents();
-        database = new DatabaseSession();
-        employeeDao = new EmployeeDao(database);
+        employeeDao = new EmployeeDao(new DatabaseConnectionProvider());
         Toolkit toolkit = getToolkit();
         Dimension size = toolkit.getScreenSize();
         setLocation(size.width/2 - getWidth()/2, size.height/2 - getHeight()/2);
@@ -330,12 +328,6 @@ public class UpdateSalary extends javax.swing.JFrame {
             }
         } catch (SQLException e) {
             JOptionPane.showMessageDialog(this, "Could not find the employee.");
-        } finally {
-            try {
-                database.closeResults();
-            } catch (SQLException e) {
-                JOptionPane.showMessageDialog(this, "Could not close the employee search.");
-            }
         }
     }//GEN-LAST:event_txtsearchKeyReleased
 

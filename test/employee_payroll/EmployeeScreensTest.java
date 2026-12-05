@@ -1,7 +1,6 @@
 package employee_payroll;
 
 import DAO.DatabaseHelper;
-import DAO.DatabaseSession;
 import java.awt.GraphicsEnvironment;
 import java.awt.event.KeyEvent;
 import java.awt.event.KeyListener;
@@ -83,7 +82,6 @@ public class EmployeeScreensTest {
 
     @Test
     public void clearingTheProfileResetsTheOptionsAndKeepsThemVisible() throws Exception {
-        requireMySql();
         withEmployeeForm(screen -> {
             JRadioButton male = field(screen, "rmale", JRadioButton.class);
             JRadioButton female = field(screen, "rfemale", JRadioButton.class);
@@ -119,11 +117,8 @@ public class EmployeeScreensTest {
     private void withEmployeeForm(Consumer<addEmployee> check) throws Exception {
         SwingUtilities.invokeAndWait(() -> {
             addEmployee screen = new addEmployee();
-            DatabaseSession session = field(screen, "database", DatabaseSession.class);
-            try (Connection connection = field(session, "con", Connection.class)) {
+            try {
                 check.accept(screen);
-            } catch (SQLException e) {
-                throw new AssertionError(e);
             } finally {
                 screen.dispose();
             }
